@@ -1,0 +1,166 @@
+
+
+//---------------- DUT ----------------
+module adder(input logic [7:0] a, b,
+             output logic [7:0] sum);
+  assign sum = a + b;
+endmodule
+
+//---------------- Transaction ----------------
+class adder_tx extends uvm_sequence_item;
+  rand bit [7:0] a, b;
+  bit [7:0] sum;
+
+  `uvm_object_utils(adder_tx)
+
+  function new(string name = "adder_tx");
+    super.new(name);
+  endfunction
+
+  function void display();
+    $display("Transaction: a=%0d b=%0d sum=%0d", a, b, sum);
+  endfunction
+endclass
+
+//---------------- Sequence ----------------
+class adder_seq extends uvm_sequence #(adder_tx);
+  `uvm_object_utils(adder_seq)
+
+  function new(string name = "adder_seq");
+    super.new(name);
+  endfunction
+
+  task body();
+    adder_tx tx;
+    repeat (5) begin
+      tx = adder_tx::type_id::create("tx");
+      assert(tx.randomize());
+      start_item(tx);
+      finish_item(tx);
+    end
+  endtask
+endclass
+
+//---------------- Driver ----------------
+class adder_driver extends uvm_driver #(adder_tx);
+  `uvm_component_utils(adder_driver)
+
+  virtual adder_if vif;
+
+  function new(string name, uvm_component parent);
+    super.new(name, parent);
+  endfunction
+
+  task run_phase(uvm_phase phase);
+    adder_tx tx;
+    forever begin
+      seq_item_port.get_next_item(tx);
+      vif.a <= tx.a;
+      vif.b <= tx.b;
+      #5;
+      tx.sum = vif.sum;
+      tx.display();
+      seq_item_port.item_done();
+    end
+  endtask
+endclass
+
+//---------------- Monitor ----------------
+class adder_monitor extends uvm_component;
+  `uvm_component_utils(adder_monitor)
+
+  virtual adder_if vif;
+
+  function new(string name, uvm_component parent);
+    super.new(name, parent);
+  endfunction
+
+  task run_phase(uvm_phase phase);
+    forever begin
+      @(posedge vif.a or posedge vif.b);
+      $display("MONITOR: a=%0d b=%0d sum=%0d", vif.a, vif.b, vif.sum);
+    end
+  endtask
+endclass
+
+
+//---------------- Agent ----------------
+class adder_agent extends uvm_component;
+  `uvm_component_utils(adder_agent)
+
+  adder_driver drv;
+  adder_monitor mon;
+  virtual adder_if vif;
+
+  function new(string name, uvm_component parent);
+    super.new(name, parent);
+  endfunction
+
+  function void build_phase(uvm_phase phase);
+    drv = adder_driver::type_id::create("drv", this);
+    mon = adder_monitor::type_id::create("mon", this);
+    if (!uvm_config_db#(virtual adder_if)::get(this, "", "vif", vif))
+      `uvm_fatal("NOVIF", "Virtual interface not set in agent")
+    drv.vif = vif;
+    mon.vif = vif;
+  endfunction
+endclass
+
+//---------------- Environment ----------------
+class adder_env extends uvm_env;
+  `uvm_component_utils(adder_env)
+
+  adder_agent agent;
+
+  function new(string name, uvm_component parent);
+    super.new(name, parent);
+  endfunction
+
+  function void build_phase(uvm_phase phase);
+    agent = adder_agent::type_id::create("agent", this);
+  endfunction
+endclass
+
+
+//---------------- Test ----------------
+class adder_test extends uvm_test;
+  `uvm_component_utils(adder_test)
+
+  adder_env env;
+
+  function new(string name, uvm_component parent);
+    super.new(name, parent);
+  endfunction
+
+  function void build_phase(uvm_phase phase);
+    env = adder_env::type_id::create("env", this);
+  endfunction
+
+  task run_phase(uvm_phase phase);
+    adder_seq seq = adder_seq::type_id::create("seq");
+    phase.raise_objection(this);
+    seq.start(env.agent.drv);
+    phase.drop_objection(this);
+  endtask
+endclass
+
+//---------------- Interface ----------------
+interface adder_if(input bit clk);
+  logic [7:0] a, b, sum;
+endinterface
+
+//---------------- Top-level Testbench ----------------
+module tb_top;
+  logic clk;
+  adder_if adder_vif(clk);
+
+  adder dut(.a(adder_vif.a), .b(adder_vif.b), .sum(adder_vif.sum));
+
+  initial clk = 0;
+  always #5 clk = ~clk;
+
+  initial begin
+    uvm_config_db#(virtual adder_if)::set(null, "*", "vif", adder_vif);
+    run_test("adder_test");
+  end
+endmodule

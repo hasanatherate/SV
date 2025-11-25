@@ -1,0 +1,59 @@
+4. Design a full adder using the interface construct to model inter-module communication.
+
+//-----------------------------
+// Interface Declaration
+//-----------------------------
+interface adder_if;
+  logic a, b, cin;      // inputs
+  logic sum, cout;      // outputs
+endinterface
+
+//-----------------------------
+// Full Adder Design Module
+//-----------------------------
+module full_adder(adder_if intf);
+
+  // Combinational logic
+  assign intf.sum  = intf.a ^ intf.b ^ intf.cin;
+  assign intf.cout = (intf.a & intf.b) | (intf.b & intf.cin) | (intf.a & intf.cin);
+
+endmodule
+
+//-----------------------------
+// Testbench Module
+//-----------------------------
+module tb;
+  adder_if intf();   // instantiate interface
+
+  // DUT instantiation
+  full_adder dut(intf);
+
+  initial begin
+    $display(" A B Cin | Sum Cout ");
+    $display("-------------------");
+
+    // Apply all combinations of inputs
+    for (int i = 0; i < 8; i++) begin
+      {intf.a, intf.b, intf.cin} = i[2:0];
+      #1; // small delay for evaluation
+      $display(" %b %b  %b  |  %b    %b",
+               intf.a, intf.b, intf.cin,
+               intf.sum, intf.cout);
+    end
+
+    $finish;
+  end
+endmodule
+
+
+Expected ouput:
+A B Cin | Sum Cout 
+-------------------
+ 0 0  0  |  0    0
+ 0 0  1  |  1    0
+ 0 1  0  |  1    0
+ 0 1  1  |  0    1
+ 1 0  0  |  1    0
+ 1 0  1  |  0    1
+ 1 1  0  |  0    1
+ 1 1  1  |  1    1

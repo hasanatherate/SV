@@ -1,0 +1,58 @@
+2. Write a program to demonstrate two-state and four-state data types.
+
+//two-state (bit, int) and four-state (logic, reg) data types.
+
+module two_four_state_demo;
+
+  // Two-state data types (values: 0 or 1 only, no X/Z)
+  bit   b_var;      // single bit, defaults to 0
+  int   i_var;      // integer, defaults to 0
+
+  // Four-state data types (values: 0, 1, X, Z)
+  logic l_var;      // logic, defaults to X
+  reg   r_var;      // reg, defaults to X
+
+  initial begin
+    $display("---- Two-State vs Four-State Data Types ----");
+
+    // Show default initialization
+    $display("Default values:");
+    $display("  bit   b_var = %b", b_var);
+    $display("  int   i_var = %0d", i_var);
+    $display("  logic l_var = %b", l_var);
+    $display("  reg   r_var = %b", r_var);
+
+    // Assign values
+    b_var = 1'b1;
+    i_var = 42;
+    l_var = 1'bx;   // X is valid for four-state
+    r_var = 1'bz;   // Z is valid for four-state
+
+    // Display after assignment
+    $display("\nAfter assignment:");
+    $display("  bit   b_var = %b", b_var);
+    $display("  int   i_var = %0d", i_var);
+    $display("  logic l_var = %b", l_var);
+    $display("  reg   r_var = %b", r_var);
+
+    $display("-------------------------------------------");
+    $finish;
+  end
+
+endmodule
+
+
+expected output:
+---- Two-State vs Four-State Data Types ----
+Default values:
+  bit   b_var = 0
+  int   i_var = 0
+  logic l_var = x
+  reg   r_var = x
+
+After assignment:
+  bit   b_var = 1
+  int   i_var = 42
+  logic l_var = x
+  reg   r_var = z
+-------------------------------------------

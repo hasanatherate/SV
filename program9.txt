@@ -1,0 +1,152 @@
+// Design and simulate a verification test that exercises multiple sequences.
+
+//======================================================
+// Simple Verification Test with Multiple Sequences
+//======================================================
+
+`timescale 1ns/1ps
+
+//====================
+// Design Under Test
+//====================
+module dut (
+    input  logic        clk,
+    input  logic        rstn,
+    input  logic        wr_en,
+    input  logic        rd_en,
+    input  logic [7:0]  data_in,
+    output logic [7:0]  data_out
+);
+    logic [7:0] mem;
+
+    always_ff @(posedge clk or negedge rstn) begin
+        if (!rstn)
+            mem <= 0;
+        else if (wr_en)
+            mem <= data_in;
+    end
+
+    assign data_out = (rd_en) ? mem : 8'bz;
+endmodule
+
+
+//====================
+// Transaction Class
+//====================
+class transaction;
+    rand bit wr_en;
+    rand bit rd_en;
+    rand bit [7:0] data;
+    
+    function void display(string tag);
+        $display("[%0t] %s : wr_en=%0b rd_en=%0b data=0x%0h", 
+                 $time, tag, wr_en, rd_en, data);
+    endfunction
+endclass
+
+
+//====================
+// Base Sequence
+//====================
+class base_seq;
+    virtual task body(); endtask
+endclass
+
+
+//====================
+// Write Sequence
+//====================
+class write_seq extends base_seq;
+    transaction tx;
+
+    function new();
+        tx = new();
+    endfunction
+
+    virtual task body();
+        tx.wr_en = 1;
+        tx.rd_en = 0;
+        tx.data  = $urandom_range(0,255);
+        tx.display("WRITE_SEQ");
+    endtask
+endclass
+
+
+//====================
+// Read Sequence
+//====================
+class read_seq extends base_seq;
+    transaction tx;
+
+    function new();
+        tx = new();
+    endfunction
+
+    virtual task body();
+        tx.wr_en = 0;
+        tx.rd_en = 1;
+        tx.data  = 0;
+        tx.display("READ_SEQ");
+    endtask
+endclass
+
+//====================
+// Testbench Top
+//====================
+module tb_top;
+    logic clk;
+    logic rstn;
+    logic wr_en, rd_en;
+    logic [7:0] data_in, data_out;
+
+    dut D0 (.clk(clk), .rstn(rstn), .wr_en(wr_en), .rd_en(rd_en),
+            .data_in(data_in), .data_out(data_out));
+
+    // Clock Generation
+    initial clk = 0;
+    always #5 clk = ~clk;
+
+    // Reset Logic
+    initial begin
+        rstn = 0;
+        wr_en = 0;
+        rd_en = 0;
+        data_in = 0;
+        #10 rstn = 1;
+    end
+
+    // Send task: drives the DUT
+    task send(transaction tx);
+        @(posedge clk);
+        wr_en   = tx.wr_en;
+        rd_en   = tx.rd_en;
+        data_in = tx.data;
+        @(posedge clk);
+        wr_en = 0;
+        rd_en = 0;
+        tx.display("TB_SENT");
+    endtask
+
+    // Main Test
+    initial begin : main_test
+        // Use 'static' keyword to fix Cadence warning
+        
+      static write_seq wseq = new();
+static read_seq  rseq = new();
+
+        @(posedge rstn);
+        #10;
+        $display("\n=== Starting WRITE Sequence ===");
+        wseq.body();
+        send(wseq.tx);
+
+        #10;
+        $display("\n=== Starting READ Sequence ===");
+        rseq.body();
+        send(rseq.tx);
+
+        #20;
+        $display("Test completed at %0t\n", $time);
+        $finish;
+    end
+endmodule

@@ -1,0 +1,45 @@
+5. Create a program to highlight the difference between rand and randc constructs in constrained randomization.
+
+class RandExample;
+  // rand → values can repeat
+  rand  bit [1:0] rand_var;   
+
+  // randc → values cycle through all possible values before repeating
+  randc bit [1:0] randc_var;  
+endclass
+
+module rand_randc_demo;
+  RandExample obj;
+
+  initial begin
+    obj = new();
+    $display("---- rand vs randc Demonstration ----");
+    $display("Iteration | rand_var | randc_var");
+    $display("-------------------------------------");
+
+    // Randomize multiple times
+    repeat (10) begin
+      void'(obj.randomize());
+      $display("    %0d     |    %0d     |    %0d",
+               $time, obj.rand_var, obj.randc_var);
+      #1;  // small delay
+    end
+
+    $finish;
+  end
+endmodule
+
+Expected output:
+---- rand vs randc Demonstration ----
+Iteration | rand_var | randc_var
+-------------------------------------
+    0     |    1     |    2
+    1     |    3     |    1
+    2     |    0     |    0
+    3     |    0     |    3
+    4     |    0     |    1
+    5     |    1     |    3
+    6     |    2     |    2
+    7     |    3     |    0
+    8     |    3     |    2
+    9     |    0     |    1

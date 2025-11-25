@@ -1,0 +1,112 @@
+// Design, simulate, and analyze functional coverage to ensure thorough verification of a given design. 
+
+//====================================================
+// Simple SystemVerilog Testbench
+// DUT + Randomized Test + Functional Coverage
+//====================================================
+
+`timescale 1ns/1ps
+
+//--------------------------
+// Design Under Test (DUT)
+//--------------------------
+module dut (
+    input  logic        clk,
+    input  logic        reset,
+    input  logic        valid,
+    input  logic        write,
+    input  logic [3:0]  addr,
+    input  logic [7:0]  wdata,
+    output logic [7:0]  rdata
+);
+    logic [7:0] mem [0:15];
+
+    always_ff @(posedge clk or posedge reset) begin
+        if (reset)
+            for (int i = 0; i < 16; i++) mem[i] <= 0;
+        else if (valid) begin
+            if (write)
+                mem[addr] <= wdata;
+            else
+                rdata <= mem[addr];
+        end
+    end
+endmodule
+
+//--------------------------
+// Transaction class
+//--------------------------
+class transaction;
+    rand bit        valid;
+    rand bit        write;
+    rand bit [3:0]  addr;
+    rand bit [7:0]  data;
+
+    constraint c_valid { valid == 1'b1; }
+    constraint c_addr  { addr inside {[0:15]}; }
+
+    function void display();
+        $display("[%0t] TX: valid=%0b write=%0b addr=%0d data=%0h",
+                 $time, valid, write, addr, data);
+    endfunction
+endclass
+
+//--------------------------
+// Functional Coverage
+//--------------------------
+covergroup cg @(posedge tb_top.clk);
+    coverpoint tb_top.addr { bins addr_bins[] = {[0:15]}; }
+    coverpoint tb_top.write { bins read = {0}; bins write = {1}; }
+    cross tb_top.write, tb_top.addr;
+endgroup
+
+//--------------------------
+// Testbench
+//--------------------------
+module tb_top;
+    logic clk;
+    logic reset;
+    logic valid;
+    logic write;
+    logic [3:0] addr;
+    logic [7:0] wdata;
+    logic [7:0] rdata;
+
+    dut U0 (.clk(clk), .reset(reset), .valid(valid),
+            .write(write), .addr(addr), .wdata(wdata), .rdata(rdata));
+
+    cg cov = new();
+
+    transaction tx;
+
+    // Clock generation
+    initial clk = 0;
+    always #5 clk = ~clk;
+
+    // Test sequence
+    initial begin
+        reset = 1;
+        valid = 0;
+        write = 0;
+        addr  = 0;
+        wdata = 0;
+        #20 reset = 0;
+
+        repeat (30) begin
+            tx = new();
+            assert(tx.randomize());
+            @(posedge clk);
+            valid <= tx.valid;
+            write <= tx.write;
+            addr  <= tx.addr;
+            wdata <= tx.data;
+            tx.display();
+            cov.sample();
+        end
+
+        // End of test
+        #20;
+        $display("Simulation completed. Generating coverage report...");
+        $finish;
+    end
+endmodule

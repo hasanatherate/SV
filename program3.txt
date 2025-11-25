@@ -1,0 +1,45 @@
+3. Write a program to demonstrate push_front, pop_front, push_back and pop_back with respect to
+Queues.
+
+module queue_demo;
+
+  // Declare a queue of integers
+  int q[$];
+
+  // Declare temp variables at module level (not inside initial)
+  int back_val, front_val;
+
+  initial begin
+    $display("---- Queue Operations Demo ----");
+
+    // Push_back → insert at end
+    q.push_back(10);
+    q.push_back(20);
+    q.push_back(30);
+    $display("After push_back(10,20,30): %p", q);
+
+    // Push_front → insert at beginning
+    q.push_front(5);
+    $display("After push_front(5):        %p", q);
+
+    // Pop_back → remove from end
+    back_val = q.pop_back();
+    $display("After pop_back() → %0d removed, Queue: %p", back_val, q);
+
+    // Pop_front → remove from beginning
+    front_val = q.pop_front();
+    $display("After pop_front() → %0d removed, Queue: %p", front_val, q);
+
+    $display("--------------------------------");
+    $finish;
+  end
+
+endmodule
+
+expected output:
+---- Queue Operations Demo ----
+After push_back(10,20,30): '{10, 20, 30}
+After push_front(5):        '{5, 10, 20, 30}
+After pop_back() ? 30 removed, Queue: '{5, 10, 20}
+After pop_front() ? 5 removed, Queue: '{10, 20}
+--------------------------------
